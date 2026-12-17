@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>جعبهابزار حرفهای سئو | SEO Pro Toolkit</title>
+<meta name="description" content="ابزار حرفه‌ای آنالیز سئو: بررسی متا، هدینگ، تصاویر، لینک، اسکیما، محتوا و سرعت.">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #0a0e1a; --card: #131824; --border: #1f2937;
+  --text: #e5e7eb; --muted: #9ca3af;
+  --primary: #6366f1; --primary-hover: #4f46e5;
+  --ok: #10b981; --warn: #f59e0b; --bad: #ef4444;
+}
+body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 20px; }
+.container { max-width: 1100px; margin: 0 auto; }
+header { text-align: center; padding: 30px 0; }
+header h1 { font-size: 2.5em; background: linear-gradient(135deg, #6366f1, #a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 10px; }
+header p { color: var(--muted); }
+.input-group { display: flex; gap: 10px; margin: 30px 0; background: var(--card); padding: 15px; border-radius: 12px; border: 1px solid var(--border); }
+.input-group input { flex: 1; background: #0a0e1a; border: 1px solid var(--border); color: var(--text); padding: 12px 16px; border-radius: 8px; font-size: 15px; direction: ltr; }
+.input-group input:focus { outline: none; border-color: var(--primary); }
+.input-group button { background: var(--primary); color: white; border: none; padding: 12px 28px; border-radius: 8px; font-size: 15px; cursor: pointer; font-weight: 600; }
+.input-group button:hover { background: var(--primary-hover); }
+.input-group button:disabled { opacity: 0.6; cursor: not-allowed; }
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.tab { padding: 12px 20px; background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 14px; border-bottom: 2px solid transparent; white-space: nowrap; }
+.tab.active { color: var(--text); border-bottom-color: var(--primary); }
+.panel { display: none; }
+.panel.active { display: block; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 15px; }
+.card h3 { font-size: 1.1em; margin-bottom: 15px; display: flex; align-items: center; gap: 8px; }
+.metric { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.metric:last-child { border-bottom: none; }
+.metric-label { color: var(--muted); }
+.metric-value { font-weight: 600; direction: ltr; }
+.metric-value.ok { color: var(--ok); }
+.metric-value.warn { color: var(--warn); }
+.metric-value.bad { color: var(--bad); }
+.score-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 15px; margin-bottom: 20px; }
+.score-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; text-align: center; }
+.score-ring { width: 100px; height: 100px; margin: 0 auto 10px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2em; font-weight: bold; position: relative; background: conic-gradient(var(--color) var(--deg), #1f2937 0); }
+.score-ring::before { content: ''; position: absolute; inset: 8px; background: var(--card); border-radius: 50%; }
+.score-ring span { position: relative; z-index: 1; color: var(--color); }
+.score-label { color: var(--muted); font-size: 0.9em; }
+.loading { text-align: center; padding: 40px; color: var(--muted); }
+.spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 15px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.8em; font-weight: 600; margin-right: 5px; }
+.badge-ok { background: rgba(16,185,129,0.2); color: var(--ok); }
+.badge-warn { background: rgba(245,158,11,0.2); color: var(--warn); }
+.badge-bad { background: rgba(239,68,68,0.2); color: var(--bad); }
+.meta-preview { background: #0a0e1a; border-radius: 8px; padding: 15px; direction: ltr; text-align: left; margin-bottom: 15px; }
+.meta-preview .url { color: #9ca3af; font-size: 13px; }
+.meta-preview .title { color: #8ab4f8; font-size: 20px; margin: 4px 0; }
+.meta-preview .desc { color: #bdc1c6; font-size: 14px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🚀 جعبهابزار حرفهای سئو</h1>
+    <p>آنالیز کامل هر صفحه وب در چند ثانیه</p>
+  </header>
+
+  <div class="input-group">
+    <input type="text" id="url" placeholder="https://example.com" />
+    <button id="analyzeBtn" onclick="analyze()">آنالیز کن</button>
+  </div>
+
+  <div id="tabs" class="tabs hidden">
+    <button class="tab active" data-tab="overview">نمای کلی</button>
+    <button class="tab" data-tab="meta">متا تگها</button>
+    <button class="tab" data-tab="headings">هدینگها</button>
+    <button class="tab" data-tab="images">تصاویر</button>
+    <button class="tab" data-tab="links">لینکها</button>
+    <button class="tab" data-tab="schema">اسکیما</button>
+    <button class="tab" data-tab="content">محتوا</button>
+  </div>
+
+  <div id="loading" class="loading hidden">
+    <div class="spinner"></div>
+    <p>در حال آنالیز...</p>
+  </div>
+
+  <div id="error" class="card hidden" style="border-color: var(--bad); color: var(--bad);"></div>
+
+  <div id="results" class="hidden">
+    <div id="panel-overview" class="panel active"></div>
+    <div id="panel-meta" class="panel"></div>
+    <div id="panel-headings" class="panel"></div>
+    <div id="panel-images" class="panel"></div>
+    <div id="panel-links" class="panel"></div>
+    <div id="panel-schema" class="panel"></div>
+    <div id="panel-content" class="panel"></div>
+  </div>
+</div>
+
+<script>
+// ---------- helpers ----------
+async function fetchHTML(url) {
+  const proxies = [
+    `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`
+  ];
+  for (const proxy of proxies) {
+    try {
+      const res = await fetch(proxy);
+      if (res.ok) {
+        const text = await res.text();
+        if (text && text.length > 100) return text;
+      }
+    } catch(e) {}
+  }
+  throw new Error('نمی‌توان صفحه را دریافت کرد. ممکن است سایت اجازه ندهد یا آدرس اشتباه باشد.');
+}
+
+async function fetchPageSpeed(url) {
+  try {
+    const api = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(url)}&strategy=mobile&category=performance&category=seo&category=accessibility&category=best-practices`;
+    const res = await fetch(api);
+    if (!res.ok) return null;
+    return await res.json();
+  } catch(e) { return null; }
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s == null ? '' : String(s);
+  return d.innerHTML;
+}
+
+function badge(text, status) {
+  return `<span class="badge badge-${status}">${text}</span>`;
+}
+
+// ---------- main ----------
+async function analyze() {
+  const url = document.getElementById('url').value.trim();
+  if (!url) { alert('آدرس سایت را وارد کن'); return; }
+  if (!/^https?:\/\//i.test(url)) {
+    alert('آدرس باید با http:// یا https:// شروع شود');
+    return;
+  }
+
+  document.getElementById('loading').classList.remove('hidden');
+  document.getElementById('results').classList.add('hidden');
+  document.getElementById('tabs').classList.add('hidden');
+  document.getElementById('error').classList.add('hidden');
+  document.getElementById('analyzeBtn').disabled = true;
+
+  try {
+    const [html, psi] = await Promise.all([fetchHTML(url), fetchPageSpeed(url)]);
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+
+    renderOverview(psi, doc, url);
+    renderMeta(doc, url);
+    renderHeadings(doc);
+    renderImages(doc);
+    renderLinks(doc, url);
+    renderSchema(doc);
+    renderContent(doc);
+
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('results').classList.remove('hidden');
+    document.getElementById('tabs').classList.remove('hidden');
+  } catch(e) {
+    document.getElementById('loading').classList.add('hidden');
+    document.getElementById('error').classList.remove('hidden');
+    document.getElementById('error').innerHTML = '❌ ' + esc(e.message);
+  } finally {
+    document.getElementById('analyzeBtn').disabled = false;
+  }
+}
+
+function renderOverview(psi, doc, url) {
+  const panel = document.getElementById('panel-overview');
+  let html = '';
+
+  if (psi && psi.lighthouseResult && psi.lighthouseResult.categories) {
+    const cats = psi.lighthouseResult.categories;
+    const scores = [
+      { key: 'performance', label: 'عملکرد' },
+      { key: 'seo', label: 'سئو' },
+      { key: 'accessibility', label: 'دسترس‌پذیری' },
+      { key: 'best-practices', label: 'بهترین شیوه‌ها' }
+    ];
+    html += '<div class="score-grid">';
+    for (const s of scores) {
+      if (!cats[s.key]) continue;
+      const val = Math.round((cats[s.key].score || 0) * 100);
+      const color = val >= 90 ? '#10b981' : val >= 50 ? '#f59e0b' : '#ef4444';
+      html += `<div class="score-card">
+        <div class="score-ring" style="--deg:${val * 3.6}deg; --color:${color};"><span>${val}</span></div>
+        <div class="score-label">${s.label}</div>
+      </div>`;
+    }
+    html += '</div>';
+  } else {
+    html += '<div class="card"><h3>⚠️ آنالیز سرعت</h3><p>PageSpeed API در دسترس نبود. بقیه بررسی‌ها انجام شد.</p></div>';
+  }
+
+  const title = doc.querySelector('title')?.textContent?.trim() || '';
+  const desc = doc.querySelector('meta[name="description"]')?.content?.trim() || '';
+  const h1 = doc.querySelectorAll('h1').length;
+
+  html += '<div class="card"><h3>📋 خلاصه سریع</h3>';
+  html += `<div class="metric"><span class="metric-label">عنوان</span><span class="metric-value ${title ? (title.length <= 60 ? 'ok' : 'warn') : 'bad'}">${title ? title.length + ' کاراکتر' : 'ندارد'}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">توضیح</span><span class="metric-value ${desc ? (desc.length <= 160 ? 'ok' : 'warn') : 'bad'}">${desc ? desc.length + ' کاراکتر' : 'ندارد'}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">H1</span><span class="metric-value ${h1 === 1 ? 'ok' : 'bad'}">${h1}</span></div>`;
+  html += '</div>';
+
+  panel.innerHTML = html;
+}
+
+function renderMeta(doc, url) {
+  const panel = document.getElementById('panel-meta');
+  const title = doc.querySelector('title')?.textContent?.trim() || '';
+  const desc = doc.querySelector('meta[name="description"]')?.content?.trim() || '';
+  const canonical = doc.querySelector('link[rel="canonical"]')?.href || '';
+  const ogTitle = doc.querySelector('meta[property="og:title"]')?.content || '';
+  const ogDesc = doc.querySelector('meta[property="og:description"]')?.content || '';
+  const ogImage = doc.querySelector('meta[property="og:image"]')?.content || '';
+  const twitterCard = doc.querySelector('meta[name="twitter:card"]')?.content || '';
+  const robots = doc.querySelector('meta[name="robots"]')?.content || '';
+  const charset = doc.querySelector('meta[charset]')?.getAttribute('charset') || '';
+  const viewport = doc.querySelector('meta[name="viewport"]')?.content || '';
+  const lang = doc.documentElement.lang || '';
+
+  let html = '';
+
+  html += '<div class="card"><h3>👀 پیش‌نمایش در گوگل</h3>';
+  html += `<div class="meta-preview">
+    <div class="url">${esc(url)}</div>
+    <div class="title">${esc(title || 'عنوان صفحه')}</div>
+    <div class="desc">${esc(desc || 'توضیح صفحه اینجا نمایش داده می‌شود.')}</div>
+  </div></div>`;
+
+  html += '<div class="card"><h3>🏷️ متا تگ‌ها</h3>';
+  const ts = !title ? 'bad' : (title.length >= 30 && title.length <= 60) ? 'ok' : 'warn';
+  html += `<div class="metric"><span class="metric-label">عنوان (Title)</span><span class="metric-value ${ts}">${title ? title.length + ' کاراکتر' : 'ندارد'} ${title ? badge(ts === 'ok' ? '✓ خوب' : title.length < 30 ? 'کوتاه' : 'طولانی', ts) : ''}</span></div>`;
+  if (title) html += `<div style="color:var(--muted);font-size:0.9em;margin-bottom:10px;padding:8px;background:#0a0e1a;border-radius:6px;">"${esc(title)}"</div>`;
+
+  const ds = !desc ? 'bad' : (desc.length >= 120 && desc.length <= 160) ? 'ok' : 'warn';
+  html += `<div class="metric"><span class="metric-label">توضیح (Description)</span><span class="metric-value ${ds}">${desc ? desc.length + ' کاراکتر' : 'ندارد'} ${desc ? badge(ds === 'ok' ? '✓ خوب' : desc.length < 120 ? 'کوتاه' : 'طولانی', ds) : ''}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">Canonical</span><span class="metric-value ${canonical ? 'ok' : 'warn'}">${canonical ? '✓ دارد' : '✗ ندارد'}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">زبان (lang)</span><span class="metric-value ${lang ? 'ok' : 'warn'}">${lang || '✗ ندارد'}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">Viewport</span><span class="metric-value ${viewport ? 'ok' : 'bad'}">${viewport ? '✓ دارد' : '✗ ندارد'}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">Charset</span><span class="metric-value ${charset ? 'ok' : 'warn'}">${charset || '✗ ندارد'}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">Robots</span><span class="metric-value">${robots || '(پیش‌فرض)'}</span></div>`;
+  html += '</div>';
+
+  html += '<div class="card"><h3>📘 Open Graph</h3>';
+  html += `<div class="metric"><span class="metric-label">og:title</span><span class="metric-value ${ogTitle ? 'ok' : 'warn'}">${ogTitle ? '✓' : '✗'}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">og:description</span><span class="metric-value ${ogDesc ? 'ok' : 'warn'}">${ogDesc ? '✓' : '✗'}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">og:image</span><span class="metric-value ${ogImage ? 'ok' : 'warn'}">${ogImage ? '✓' : '✗'}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">twitter:card</span><span class="metric-value ${twitterCard ? 'ok' : 'warn'}">${twitterCard || '✗ ندارد'}</span></div>`;
+  html += '</div>';
+
+  panel.innerHTML = html;
+}
+
+function renderHeadings(doc) {
+  const panel = document.getElementById('panel-headings');
+  const counts = {};
+  for (let i = 1; i <= 6; i++) counts['h' + i] = doc.querySelectorAll('h' + i).length;
+
+  let html = '<div class="card"><h3>📐 ساختار هدینگ‌ها</h3>';
+  for (let i = 1; i <= 6; i++) {
+    const c = counts['h' + i];
+    const status = i === 1 ? (c === 1 ? 'ok' : c === 0 ? 'bad' : 'warn') : (c > 0 ? 'ok' : 'warn');
+    html += `<div class="metric"><span class="metric-label">H${i}</span><span class="metric-value ${status}">${c} ${i === 1 && c !== 1 ? badge(c === 0 ? 'باید ۱ باشد' : 'بیش از یکی', 'bad') : ''}</span></div>`;
+  }
+  html += '</div>';
+
+  let listHtml = '';
+  for (let i = 1; i <= 3; i++) {
+    const els = doc.querySelectorAll('h' + i);
+    if (els.length === 0) continue;
+    listHtml += `<div class="card"><h3>H${i} ها (${els.length})</h3><ul style="list-style:none;padding:0;">`;
+    els.forEach(el => {
+      const t = el.textContent.trim().slice(0, 100);
+      listHtml += `<li style="padding:8px;border-bottom:1px solid var(--border);">${esc(t)}</li>`;
+    });
+    listHtml += '</ul></div>';
+  }
+
+  panel.innerHTML = html + listHtml;
+}
+
+function renderImages(doc) {
+  const panel = document.getElementById('panel-images');
+  const imgs = [...doc.querySelectorAll('img')];
+  const withAlt = imgs.filter(i => i.getAttribute('alt'));
+  const withoutAlt = imgs.filter(i => !i.getAttribute('alt'));
+  const lazy = imgs.filter(i => i.getAttribute('loading') === 'lazy');
+  const emptyAlt = imgs.filter(i => i.getAttribute('alt') === '');
+
+  let html = '<div class="card"><h3>🖼️ تصاویر</h3>';
+  html += `<div class="metric"><span class="metric-label">کل</span><span class="metric-value">${imgs.length}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">با Alt</span><span class="metric-value ok">${withAlt.length}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">بدون Alt</span><span class="metric-value ${withoutAlt.length ? 'bad' : 'ok'}">${withoutAlt.length}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">Alt خالی</span><span class="metric-value ${emptyAlt.length ? 'warn' : 'ok'}">${emptyAlt.length}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">Lazy</span><span class="metric-value ${lazy.length ? 'ok' : 'warn'}">${lazy.length}</span></div>`;
+  html += '</div>';
+
+  if (withoutAlt.length) {
+    html += '<div class="card"><h3>❌ بدون Alt</h3><ul style="list-style:none;padding:0;">';
+    withoutAlt.slice(0, 20).forEach(img => {
+      const src = (img.getAttribute('src') || '').slice(0, 80);
+      html += `<li style="padding:8px;border-bottom:1px solid var(--border);direction:ltr;text-align:left;font-size:0.9em;">${esc(src)}</li>`;
+    });
+    html += '</ul></div>';
+  }
+
+  panel.innerHTML = html;
+}
+
+function renderLinks(doc, baseUrl) {
+  const panel = document.getElementById('panel-links');
+  const links = [...doc.querySelectorAll('a[href]')];
+  let internal = 0, external = 0, nofollow = 0, empty = 0, anchor = 0;
+  let baseHost = '';
+  try { baseHost = new URL(baseUrl).hostname; } catch(e) {}
+  const hostFreq = {};
+
+  links.forEach(a => {
+    const href = a.getAttribute('href');
+    if (!href) { empty++; return; }
+    if (href.startsWith('#')) { anchor++; return; }
+    if ((a.getAttribute('rel') || '').includes('nofollow')) nofollow++;
+    try {
+      const u = new URL(href, baseUrl);
+      if (u.hostname === baseHost) internal++;
+      else { external++; hostFreq[u.hostname] = (hostFreq[u.hostname] || 0) + 1; }
+    } catch(e) {}
+  });
+
+  let html = '<div class="card"><h3>🔗 لینک‌ها</h3>';
+  html += `<div class="metric"><span class="metric-label">کل</span><span class="metric-value">${links.length}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">داخلی</span><span class="metric-value ok">${internal}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">خارجی</span><span class="metric-value">${external}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">Nofollow</span><span class="metric-value warn">${nofollow}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">لنگر (#)</span><span class="metric-value">${anchor}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">خالی</span><span class="metric-value ${empty ? 'bad' : 'ok'}">${empty}</span></div>`;
+  html += '</div>';
+
+  const top = Object.entries(hostFreq).sort((a,b) => b[1]-a[1]).slice(0, 10);
+  if (top.length) {
+    html += '<div class="card"><h3>🌐 مقصدهای خارجی برتر</h3>';
+    top.forEach(([host, c]) => {
+      html += `<div class="metric"><span class="metric-label" style="direction:ltr;">${esc(host)}</span><span class="metric-value">${c}</span></div>`;
+    });
+    html += '</div>';
+  }
+
+  panel.innerHTML = html;
+}
+
+function renderSchema(doc) {
+  const panel = document.getElementById('panel-schema');
+  const scripts = [...doc.querySelectorAll('script[type="application/ld+json"]')];
+
+  let html = '<div class="card"><h3>📊 Schema</h3>';
+  html += `<div class="metric"><span class="metric-label">تعداد JSON-LD</span><span class="metric-value ${scripts.length ? 'ok' : 'warn'}">${scripts.length}</span></div>`;
+  html += '</div>';
+
+  if (scripts.length) {
+    const types = [];
+    scripts.forEach(s => {
+      try {
+        const data = JSON.parse(s.textContent);
+        const items = Array.isArray(data) ? data : [data];
+        items.forEach(item => {
+          if (item['@type']) {
+            if (Array.isArray(item['@type'])) types.push(...item['@type']);
+            else types.push(item['@type']);
+          }
+        });
+      } catch(e) { types.push('(خطا)'); }
+    });
+    const unique = [...new Set(types)];
+    html += '<div class="card"><h3>انواع یافت‌شده</h3>';
+    if (!unique.length) html += '<p style="color:var(--muted);">هیچ @type یافت نشد</p>';
+    else unique.forEach(t => html += `<div class="metric"><span class="metric-label">${esc(t)}</span><span class="metric-value ok">✓</span></div>`);
+    html += '</div>';
+  }
+
+  const micro = doc.querySelectorAll('[itemscope]').length;
+  const rdf = doc.querySelectorAll('[typeof]').length;
+  html += '<div class="card"><h3>فرمت‌های دیگر</h3>';
+  html += `<div class="metric"><span class="metric-label">Microdata</span><span class="metric-value ${micro ? 'ok' : 'warn'}">${micro}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">RDFa</span><span class="metric-value ${rdf ? 'ok' : 'warn'}">${rdf}</span></div>`;
+  html += '</div>';
+
+  panel.innerHTML = html;
+}
+
+function renderContent(doc) {
+  const panel = document.getElementById('panel-content');
+  const clone = doc.cloneNode(true);
+  clone.querySelectorAll('script,style,noscript').forEach(e => e.remove());
+  const text = (clone.body?.textContent || '').replace(/\s+/g, ' ').trim();
+  const wordCount = text.split(/\s+/).filter(w => w.length > 0).length;
+  const readingTime = Math.ceil(wordCount / 200);
+
+  const words = text.toLowerCase().replace(/[^\u0600-\u06FFa-zA-Z\s]/g, ' ').split(/\s+/).filter(w => w.length > 3);
+  const stop = new Set(['این','آن','های','هایی','برای','است','بود','شد','شده','کرد','می','یک','با','از','که','را','به','در','تا','یا','هم','چه','چون','اگر','ولی','اما','باید','باشد','بوده','دیگر','همه','بسیار','توسط','روی','زیر','بالا','پیش','پس','حال','خود','کلیه','همین','همان','مثل','مانند','طور','چنین','چنان']);
+  const freq = {};
+  words.forEach(w => { if (!stop.has(w)) freq[w] = (freq[w] || 0) + 1; });
+  const top = Object.entries(freq).sort((a,b) => b[1]-a[1]).slice(0, 15);
+
+  let html = '<div class="card"><h3>📝 محتوا</h3>';
+  html += `<div class="metric"><span class="metric-label">تعداد کلمات</span><span class="metric-value ${wordCount >= 300 ? 'ok' : wordCount >= 100 ? 'warn' : 'bad'}">${wordCount}</span></div>`;
+  html += `<div class="metric"><span class="metric-label">زمان مطالعه</span><span class="metric-value">~${readingTime} دقیقه</span></div>`;
+  html += '</div>';
+
+  if (top.length) {
+    html += '<div class="card"><h3>🔑 پرتکرارترین کلمات</h3>';
+    top.forEach(([w, c]) => {
+      const d = ((c / wordCount) * 100).toFixed(2);
+      html += `<div class="metric"><span class="metric-label">${esc(w)}</span><span class="metric-value">${c} بار (${d}٪)</span></div>`;
+    });
+    html += '</div>';
+  }
+
+  panel.innerHTML = html;
+}
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+document.getElementById('url').addEventListener('keydown', e => {
+  if (e.key === 'Enter') analyze();
+});
+</script>
+</body>
+  </html>
