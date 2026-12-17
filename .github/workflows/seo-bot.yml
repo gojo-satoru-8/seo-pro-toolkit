@@ -1,0 +1,343 @@
+name: 🤖 SEO Auto Monitor
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 8 * * *'
+
+permissions:
+  contents: write
+
+jobs:
+  seo-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: دریافت کد مخزن
+        uses: actions/checkout@v4
+
+      - name: نصب پایتون
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: نصب کتابخانه‌ها
+        run: pip install requests beautifulsoup4 jdatetime
+
+      - name: اجرای ربات و ساخت داشبورد در پوشه bot
+        env:
+          TARGET_URL: ${{ github.event.inputs.target_url }}
+        run: |
+          python3 - << 'PYEOF'
+          import os, re, time, json, requests, jdatetime
+          from bs4 import BeautifulSoup
+
+          raw_url = (os.environ.get("TARGET_URL") or "").strip()
+          if not raw_url:
+              raw_url = "https://gojo-satoru-8.github.io/seo-pro-toolkit/"
+          if not raw_url.startswith(("http://", "https://")):
+              raw_url = "https://" + raw_url
+
+          def analyze(url):
+              data = {
+                  "url": url, "status": 0, "time": 0, "score": 0,
+                  "title": "", "title_status": "bad",
+                  "desc": "", "desc_status": "bad",
+                  "h1": 0, "h1_status": "bad",
+                  "img_total": 0, "img_no_alt": 0, "img_status": "bad",
+                  "canonical": False, "viewport": False, "lang": "",
+                  "issues": []
+              }
+              start = time.time()
+              try:
+                  r = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (SEO-Bot/1.0)"}, timeout=15)
+                  data["status"] = r.status_code
+                  data["time"] = round(time.time() - start, 2)
+                  r.encoding = r.apparent_encoding
+                  soup = BeautifulSoup(r.text, "html.parser")
+
+                  t = soup.find("title")
+                  title = t.get_text(strip=True) if t else ""
+                  data["title"] = title
+                  if 30 <= len(title) <= 60:
+                      data["title_status"] = "ok"
+                  elif title:
+                      data["title_status"] = "warn"
+                      data["issues"].append(f"طول عنوان مناسب نیست ({len(title)} کاراکتر - استاندارد ۳۰ تا ۶۰)")
+                  else:
+                      data["issues"].append("عنوان صفحه (Title) وجود ندارد")
+
+                  d = soup.find("meta", attrs={"name": re.compile("^description$", re.I)})
+                  desc = d.get("content", "").strip() if d else ""
+                  data["desc"] = desc
+                  if 120 <= len(desc) <= 160:
+                      data["desc_status"] = "ok"
+                  elif desc:
+                      data["desc_status"] = "warn"
+                      data["issues"].append(f"طول توضیحات متا مناسب نیست ({len(desc)} کاراکتر - استاندارد ۱۲۰ تا ۱۶۰)")
+                  else:
+                      data["issues"].append("تگ توضیحات (Meta Description) وجود ندارد")
+
+                  h1s = soup.find_all("h1")
+                  data["h1"] = len(h1s)
+                  if len(h1s) == 1:
+                      data["h1_status"] = "ok"
+                  else:
+                      data["issues"].append(f"تعداد تگ H1 باید ۱ باشد (الان {len(h1s)} عدد است)")
+
+                  imgs = soup.find_all("img")
+                  data["img_total"] = len(imgs)
+                  no_alt = [i for i in imgs if not i.get("alt")]
+                  data["img_no_alt"] = len(no_alt)
+                  if len(no_alt) == 0:
+                      data["img_status"] = "ok"
+                  else:
+                      data["issues"].append(f"{len(no_alt)} تصویر بدون متن جایگزین (Alt)")
+
+                  data["canonical"] = bool(soup.find("link", rel="canonical"))
+                  if not data["canonical"]:
+                      data["issues"].append("تگ Canonical وجود ندارد")
+
+                  data["viewport"] = bool(soup.find("meta", attrs={"name": re.compile("^viewport$", re.I)}))
+                  if not data["viewport"]:
+                      data["issues"].append("تگ Viewport وجود ندارد (موبایل‌پسند نیست)")
+
+                  data["lang"] = soup.html.get("lang", "") if soup.html else ""
+                  if not data["lang"]:
+                      data["issues"].append("ویژگی زبان (lang) در تگ html تنظیم نشده")
+
+                  score = 100 - (len(data["issues"]) * 12) - (10 if data["time"] > 3 else 0) - (30 if data["status"] != 200 else 0)
+                  data["score"] = max(0, min(100, score))
+
+              except Exception as e:
+                  data["issues"].append(f"خطا در اتصال به سایت: {str(e)[:60]}")
+              return data
+
+          res = analyze(raw_url)
+          now = jdatetime.datetime.now().strftime("%Y/%m/%d - %H:%M")
+          json_data = json.dumps(res, ensure_ascii=False)
+
+          template = """<!DOCTYPE html>
+          <html lang="fa" dir="rtl">
+          <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>داشبورد پایش خودکار و زنده سئو</title>
+          <meta name="description" content="داشبورد حرفه‌ای پایش خودکار و آنالیز زنده سئوی هر سایت با استفاده از GitHub Actions و مرورگر.">
+          <link rel="canonical" href="https://gojo-satoru-8.github.io/seo-pro-toolkit/bot/">
+          <style>
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            body { font-family: Tahoma, 'Segoe UI', sans-serif; background: #0a0e1a; color: #e5e7eb; padding: 16px; direction: rtl; }
+            .wrap { max-width: 900px; margin: 0 auto; }
+            header { text-align: center; padding: 20px 0; }
+            header h1 { font-size: clamp(1.5rem, 5vw, 2rem); background: linear-gradient(135deg,#6366f1,#a855f7); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+            header p { color: #9ca3af; font-size: 0.9rem; margin-top: 6px; }
+            .box { background: #131824; border: 1px solid #1f2937; border-radius: 14px; padding: 16px; margin-bottom: 18px; }
+            .live-input { display: flex; flex-wrap: wrap; gap: 8px; }
+            .live-input input { flex: 1 1 200px; background: #0a0e1a; border: 1px solid #1f2937; color: #e5e7eb; padding: 12px; border-radius: 8px; direction: ltr; font-size: 15px; }
+            .live-input button { background: #6366f1; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+            .live-input button:hover { background: #4f46e5; }
+            .quick { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+            .quick button { background: #1f2937; color: #9ca3af; border: 1px solid #374151; padding: 6px 10px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; }
+            .target { text-align: center; direction: ltr; margin-bottom: 14px; }
+            .target a { color: #8ab4f8; text-decoration: none; word-break: break-all; }
+            .score-box { text-align: center; padding: 20px; }
+            .ring { width: 120px; height: 120px; margin: 0 auto 12px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; font-weight: bold; background: conic-gradient(var(--color) var(--deg), #1f2937 0); position: relative; }
+            .ring::before { content: ''; position: absolute; inset: 9px; background: #131824; border-radius: 50%; }
+            .ring span { position: relative; z-index: 1; color: var(--color); }
+            .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+            .card { background: #131824; border: 1px solid #1f2937; border-radius: 12px; padding: 14px; }
+            .card .lbl { color: #9ca3af; font-size: 0.82rem; margin-bottom: 5px; }
+            .card .val { font-size: 1.1rem; font-weight: bold; }
+            .ok { color: #10b981; } .warn { color: #f59e0b; } .bad { color: #ef4444; }
+            .issues ul { list-style: none; }
+            .issues li { padding: 10px; background: #0a0e1a; border: 1px solid #1f2937; border-radius: 8px; margin-bottom: 8px; font-size: 0.92rem; }
+            details { margin-bottom: 16px; }
+            summary { cursor: pointer; color: #9ca3af; font-size: 0.88rem; }
+            textarea { width: 100%; height: 110px; margin-top: 8px; background: #0a0e1a; color: #e5e7eb; border: 1px solid #1f2937; border-radius: 8px; padding: 8px; font-family: monospace; font-size: 12px; direction: ltr; }
+            .live-result { margin-top: 14px; }
+            footer { text-align: center; color: #6b7280; font-size: 0.8rem; margin-top: 24px; }
+          </style>
+          </head>
+          <body>
+          <div class="wrap">
+            <header>
+              <h1>🤖 داشبورد خودکار و زنده سئو</h1>
+              <p>گزارش خودکار سرور: __NOW__ (وقت تهران)</p>
+            </header>
+
+            <div class="box">
+              <h3 style="margin-bottom:10px;">🔍 آنالیز زنده هر سایت (همین حالا)</h3>
+              <div class="live-input">
+                <input id="liveUrl" type="text" placeholder="https://example.com" />
+                <button onclick="runLive()">آنالیز کن</button>
+              </div>
+              <div class="quick">
+                <button onclick="setUrl('https://example.com')">example.com</button>
+                <button onclick="setUrl('https://www.wikipedia.org')">wikipedia.org</button>
+                <button onclick="setUrl('https://gojo-satoru-8.github.io/seo-pro-toolkit/')">سایت ابزار اول</button>
+              </div>
+              <details style="margin-top:10px;">
+                <summary>🔧 اگر پروکسی خطا داد، کد HTML سایت را اینجا بچسبان</summary>
+                <textarea id="manualHtml" placeholder="Paste HTML here..."></textarea>
+              </details>
+              <div id="liveOut" class="live-result"></div>
+            </div>
+
+            <h3 style="margin-bottom:10px;">📡 آخرین گزارش خودکار ربات سرور (GitHub Actions)</h3>
+            <div class="box target">
+              <div style="color:#9ca3af;font-size:0.82rem;margin-bottom:4px;">سایت بررسی‌شده توسط ربات</div>
+              <a id="botUrl" href="#"></a>
+            </div>
+
+            <div class="box score-box">
+              <div id="botRing" class="ring"><span id="botScore">0</span></div>
+              <div style="color:#9ca3af;font-size:0.9rem;">امتیاز کل سئو از ۱۰۰</div>
+            </div>
+
+            <div id="botGrid" class="grid"></div>
+
+            <div class="box issues">
+              <h3 style="margin-bottom:12px;">🔍 مشکلات شناسایی‌شده توسط ربات</h3>
+              <ul id="botIssues"></ul>
+            </div>
+
+            <footer>ساخته‌شده با GitHub Actions • پشتیبانی از هر سایت به‌صورت زنده و خودکار</footer>
+          </div>
+
+          <script>
+          const BOT_DATA = __DATA_JSON__;
+
+          function scoreColor(s) {
+            return s >= 85 ? '#10b981' : (s >= 60 ? '#f59e0b' : '#ef4444');
+          }
+
+          function renderBot() {
+            const d = BOT_DATA;
+            const urlEl = document.getElementById('botUrl');
+            urlEl.textContent = d.url;
+            urlEl.href = d.url;
+            const c = scoreColor(d.score);
+            document.getElementById('botScore').textContent = d.score;
+            const ring = document.getElementById('botRing');
+            ring.style.setProperty('--color', c);
+            ring.style.setProperty('--deg', (d.score * 3.6) + 'deg');
+
+            const grid = document.getElementById('botGrid');
+            const items = [
+              ['وضعیت HTTP', d.status, d.status === 200 ? 'ok' : 'bad'],
+              ['زمان پاسخ', d.time + ' ثانیه', d.time <= 3 ? 'ok' : 'warn'],
+              ['عنوان (Title)', (d.title ? d.title.length : 0) + ' کاراکتر', d.title_status],
+              ['توضیحات (Description)', (d.desc ? d.desc.length : 0) + ' کاراکتر', d.desc_status],
+              ['تگ H1', d.h1 + ' عدد', d.h1_status],
+              ['تصاویر بدون Alt', d.img_no_alt + ' از ' + d.img_total, d.img_status],
+              ['Canonical', d.canonical ? 'دارد ✓' : 'ندارد ✗', d.canonical ? 'ok' : 'bad'],
+              ['Viewport (موبایل)', d.viewport ? 'دارد ✓' : 'ندارد ✗', d.viewport ? 'ok' : 'bad']
+            ];
+            grid.innerHTML = items.map(([lbl, val, st]) =>
+              `<div class="card"><div class="lbl">${lbl}</div><div class="val ${st}">${val}</div></div>`
+            ).join('');
+
+            const ul = document.getElementById('botIssues');
+            if (!d.issues || d.issues.length === 0) {
+              ul.innerHTML = '<li class="ok">🎉 عالی! هیچ مشکل سئویی پیدا نشد.</li>';
+            } else {
+              ul.innerHTML = d.issues.map(i => `<li class="bad">🔴 ${i}</li>`).join('');
+            }
+          }
+
+          function setUrl(u) {
+            document.getElementById('liveUrl').value = u;
+          }
+
+          async function fetchHtml(url) {
+            const manual = document.getElementById('manualHtml').value.trim();
+            if (manual.length > 20) return manual;
+            const proxies = [
+              'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
+              'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url),
+              'https://corsproxy.io/?url=' + encodeURIComponent(url)
+            ];
+            for (const p of proxies) {
+              try {
+                const r = await fetch(p);
+                if (!r.ok) continue;
+                const t = await r.text();
+                if (t && t.length > 30) return t;
+              } catch (e) {}
+            }
+            throw new Error('دریافت صفحه ممکن نشد. از کادر «کد HTML را دستی بچسبان» استفاده کن.');
+          }
+
+          async function runLive() {
+            const url = document.getElementById('liveUrl').value.trim();
+            const manual = document.getElementById('manualHtml').value.trim();
+            const out = document.getElementById('liveOut');
+            if (!url && !manual) { alert('آدرس سایت را وارد کن'); return; }
+            out.innerHTML = '<div class="box">در حال آنالیز زنده...</div>';
+            try {
+              const html = await fetchHtml(url || 'https://example.com');
+              const doc = new DOMParser().parseFromString(html, 'text/html');
+              const title = doc.querySelector('title')?.textContent?.trim() || '';
+              const desc = doc.querySelector('meta[name="description"]')?.content?.trim() || '';
+              const h1 = doc.querySelectorAll('h1').length;
+              const imgs = [...doc.querySelectorAll('img')];
+              const noAlt = imgs.filter(i => !i.getAttribute('alt')).length;
+              const canonical = !!doc.querySelector('link[rel="canonical"]');
+              const viewport = !!doc.querySelector('meta[name="viewport"]');
+              const lang = doc.documentElement.lang || '';
+
+              const issues = [];
+              if (!(title.length >= 30 && title.length <= 60)) issues.push('طول عنوان مناسب نیست (' + title.length + ')');
+              if (!(desc.length >= 120 && desc.length <= 160)) issues.push('طول توضیحات مناسب نیست (' + desc.length + ')');
+              if (h1 !== 1) issues.push('تعداد H1 باید ۱ باشد (الان ' + h1 + ')');
+              if (noAlt > 0) issues.push(noAlt + ' تصویر بدون Alt');
+              if (!canonical) issues.push('Canonical ندارد');
+              if (!viewport) issues.push('Viewport ندارد');
+              if (!lang) issues.push('زبان (lang) ندارد');
+
+              const score = Math.max(0, 100 - issues.length * 12);
+              const c = scoreColor(score);
+
+              out.innerHTML = `
+                <div class="box score-box">
+                  <div class="ring" style="--color:${c};--deg:${score * 3.6}deg;"><span>${score}</span></div>
+                  <div style="color:#9ca3af;font-size:0.88rem;">امتیاز آنالیز زنده از ۱۰۰</div>
+                </div>
+                <div class="grid">
+                  <div class="card"><div class="lbl">عنوان</div><div class="val ${title.length>=30&&title.length<=60?'ok':'warn'}">${title.length} کاراکتر</div></div>
+                  <div class="card"><div class="lbl">توضیحات</div><div class="val ${desc.length>=120&&desc.length<=160?'ok':'warn'}">${desc.length} کاراکتر</div></div>
+                  <div class="card"><div class="lbl">تگ H1</div><div class="val ${h1===1?'ok':'bad'}">${h1}</div></div>
+                  <div class="card"><div class="lbl">تصاویر بدون Alt</div><div class="val ${noAlt===0?'ok':'bad'}">${noAlt} از ${imgs.length}</div></div>
+                  <div class="card"><div class="lbl">Canonical</div><div class="val ${canonical?'ok':'bad'}">${canonical?'دارد ✓':'ندارد ✗'}</div></div>
+                  <div class="card"><div class="lbl">Viewport</div><div class="val ${viewport?'ok':'bad'}">${viewport?'دارد ✓':'ندارد ✗'}</div></div>
+                </div>
+                <div class="box issues"><ul>
+                  ${issues.length ? issues.map(i => `<li class="bad">🔴 ${i}</li>`).join('') : '<li class="ok">🎉 عالی! مشکلی پیدا نشد.</li>'}
+                </ul></div>
+              `;
+            } catch (e) {
+              out.innerHTML = `<div class="box bad">❌ ${e.message}</div>`;
+            }
+          }
+
+          renderBot();
+          </script>
+          </body>
+          </html>"""
+
+          html = template.replace("__NOW__", now).replace("__DATA_JSON__", json_data)
+          os.makedirs("bot", exist_ok=True)
+          open("bot/index.html", "w", encoding="utf-8").write(html)
+          open("seo-report.md", "w", encoding="utf-8").write(f"# گزارش سئو {res['url']}\n\nامتیاز: **{res['score']}/100**\n\n" + "\n".join("- " + i for i in res["issues"]))
+          print("Bot dashboard generated at bot/index.html for:", res["url"])
+          PYEOF
+
+      - name: ذخیره خروجی‌ها در مخزن
+        run: |
+          git config user.name "SEO Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add bot/index.html seo-report.md
+          git diff --staged --quiet || git commit -m "🤖 به‌روزرسانی داشبورد سئو [skip ci]"
+          git push
